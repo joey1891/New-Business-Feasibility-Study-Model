@@ -1040,8 +1040,15 @@ function moOf(it,y,off){
   const a=(it.moByYear||{})[y];return (Array.isArray(a)&&a.length===12)?a:null;
 }
 function setMo(it,y,off,idx,val){
-  if(y<0){it.t0Mo=(Array.isArray(it.t0Mo)&&it.t0Mo.length===off)?it.t0Mo:Array(off).fill(0);it.t0Mo[idx]=val;}
-  else{it.moByYear=it.moByYear||{};const a=(Array.isArray(it.moByYear[y])&&it.moByYear[y].length===12)?it.moByYear[y]:Array(12).fill(0);a[idx]=val;it.moByYear[y]=a;}
+  const seed=n=>Array.from({length:n},(_,k)=>num(expenseYear(it,y).value,0)/n);
+  if(y<0){
+    if(!Array.isArray(it.t0Mo)||it.t0Mo.length!==off)it.t0Mo=seed(off);
+    it.t0Mo[idx]=val;
+  }else{
+    it.moByYear=it.moByYear||{};
+    if(!Array.isArray(it.moByYear[y])||it.moByYear[y].length!==12)it.moByYear[y]=seed(12);
+    it.moByYear[y][idx]=val;
+  }
 }
 function expensePeriod(it,y,off,area,key){
   if(y>=0)return expenseYear(it,y);
@@ -2685,7 +2692,7 @@ function drawCashChart(){
 }
 
 /* ================= 05 인건비·판관비 ================= */
-function renderMoInputs(){
+function renderMoInputs(preserve=null){
   let card=document.getElementById('moCard');
   const moStack=document.getElementById('view-cost');
   if(!card&&moStack){card=document.createElement('div');card.className='card';card.id='moCard';}
@@ -2701,6 +2708,17 @@ function renderMoInputs(){
     const cells=Array.from({length:n},(_,i)=>`<td><input class="cell" type="text" inputmode="numeric" data-mo-area="${area}" data-mo-id="${ppAttr(it.id)}" data-mo-year="${y}" data-mo-mi="${i}" value="${mo&&mo[i]!=null?won(mo[i]):''}" placeholder="${won(ph)}"></td>`).join('');
     return `<tr><td class="l"><small>${label}</small> ${esc(it.name)}</td>${cells}<td class="strong">${sum!=null?formatMoney(sum):'—'}</td><td><button class="del" data-mo-clear="${area}" data-mo-id="${ppAttr(it.id)}" data-mo-year="${y}">월별 지우기</button></td></tr>`;
   }));
+  if(preserve){
+    // 편집 중: DOM 재생성 없이 합계·연간 값만 갱신
+    card.querySelectorAll('tbody tr').forEach(tr=>{
+      const id=tr.querySelector('[data-mo-id]')?.dataset.moId;
+      const list=[...S.sga.fixed,...S.sga.variable,...S.nonop.incCash,...S.nonop.incNonCash,...S.nonop.expCash,...S.nonop.expNonCash].find(x=>x.id===id);
+      if(!list)return;
+      const mo=moOf(list,y,off),sum=mo?mo.reduce((a,x)=>a+Math.max(0,num(x,0)),0):null;
+      const sc=tr.querySelector('.strong');if(sc)sc.textContent=sum!=null?formatMoney(sum):'—';
+    });
+    return;
+  }
   card.innerHTML=`<div class="card-h"><div><h2>월별 금액 입력 · 판관비 · 영업외 수익·비용</h2><p>${costPeriodName(y)} 기준. 월별 금액을 넣으면 연간 값 대신 월별 합계가 적용됩니다(매출%형은 제외). 비워 두면 연간 값을 월간으로 나눠 배분합니다.</p><div style="display:flex;align-items:center;gap:6px;margin-top:8px"><span style="font-size:12px;color:var(--mut)">입력 기간</span><select id="moYearSel" class="sm" style="padding:5px 8px;font-size:11px">${yearOpts}</select></div></div></div>
     <div class="tablewrap"><table class="tbl plain"><thead><tr><th class="l">항목</th>${Array.from({length:n},(_,i)=>`<th>${fyMonth(i)}</th>`).join('')}<th>월별 합계</th><th></th></tr></thead><tbody>${rows.join('')||'<tr><td class="l" colspan="15">금액형 항목이 없습니다.</td></tr>'}</tbody></table></div>`;
 }
@@ -3110,7 +3128,14 @@ function walkProducts(tree){
 function bindStatic(){
   $$('.navbtn').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
   document.addEventListener('change',e=>{
-    if(e.target.id==='moYearSel'){moYearSel=num(e.target.value,editYear);renderMoInputs();return;}
+    if(e.target.id==='moYearSel'){
+      moYearSel=num(e.target.value,editYear);
+      const tab=$$('.ftab2,#costTabs .tab,[data-cost-year]')[0];
+      if(moYearSel<0){t0Sel=true;}else{t0Sel=false;editYear=moYearSel;}
+      try{syncInputs();}catch(err){}
+      saveState();paint();
+      return;
+    }
   });
 document.addEventListener('click',e=>{
     const g=e.target.closest('[data-goto]'); if(g) switchView(g.dataset.goto);
@@ -3851,7 +3876,7 @@ function renderExtensions(){
   if(!Gate.approved||!R)return;extendToolbar();
   if(currentView==='cost')renderRankSettings();
   renderPeriodResults();renderCurrencyPanels();
-  if(currentView==='cost')renderMoInputs();
+  if(currentView==='cost')renderMoInputs(true);
   enforceReadonly();
 }
 function renderRankSettings(){
@@ -4277,6 +4302,7 @@ let pendingDirty=false,lastSavedAt=null;;
 
 </body>
 </html>
+
 
 
 
