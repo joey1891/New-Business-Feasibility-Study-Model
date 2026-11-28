@@ -2708,7 +2708,7 @@ function renderMoInputs(preserve=null){
     const mo=moOf(it,y,off),sum=mo?mo.reduce((a,x)=>a+Math.max(0,num(x,0)),0):null;
     const ph=(y<0?num(expensePeriod(it,y,off,'nonop').value,0)/off:num(expenseYear(it,y).value,0))/n;
     const uf=MoneyUnits[unitKey()].factor;
-    const cells=Array.from({length:n},(_,i)=>`<td><input class="cell" type="text" inputmode="decimal" data-mo-area="${area}" data-mo-id="${ppAttr(it.id)}" data-mo-year="${y}" data-mo-mi="${i}" value="${mo&&mo[i]!=null?(num(mo[i])/uf).toLocaleString('ko-KR',{maximumFractionDigits:6}):''}" placeholder="${(ph/uf).toLocaleString('ko-KR',{maximumFractionDigits:4})}"></td>`).join('');
+    const cells=Array.from({length:n},(_,i)=>`<td><input class="cell" type="text" inputmode="decimal" data-mo-area="${area}" data-mo-id="${ppAttr(it.id)}" data-mo-year="${y}" data-mo-mi="${i}" value="${mo&&mo[i]!=null?(num(mo[i])/uf).toLocaleString('ko-KR',{maximumFractionDigits:6}):''}" placeholder="${(ph/uf).toLocaleString('ko-KR',moneyDigits()===0?{maximumFractionDigits:0}:{maximumFractionDigits:Math.max(4,moneyDigits()+2),minimumFractionDigits:0})}"></td>`).join('');
     return `<tr><td class="l"><small>${label}</small> ${esc(it.name)}</td>${cells}<td class="strong">${sum!=null?formatMoney(sum):'—'}</td><td><button class="del" data-mo-clear="${area}" data-mo-id="${ppAttr(it.id)}" data-mo-year="${y}">월별 지우기</button></td></tr>`;
   }));
   if(preserve){
@@ -3498,7 +3498,7 @@ document.addEventListener('click',e=>{if(!canEdit()&&e.target.closest('[data-add
   
 },true);
 document.addEventListener('change',e=>{
-  try{if(e.target.id==='planYear'){t0Sel=e.target.value==='t0';if(t0Sel){editYear=0;}else{editYear=+e.target.value;}orderYear=editYear;syncInputs();renderExtensions();if(currentView==='demand'){try{renderDemand();}catch(_){}}switchView(currentView);}if(e.target.id==='dbProjects'&&e.target.value)activateDB(e.target.value);if(e.target.id==='projectPublic'){requireDB(true);Workspace.isPublic=e.target.checked;saveState();}}
+  try{if(e.target.id==='planYear'){t0Sel=e.target.value==='t0';if(t0Sel){editYear=0;}else{editYear=+e.target.value;}orderYear=editYear;moYearSel=t0Sel?-1:editYear;syncInputs();renderExtensions();if(currentView==='demand'){try{renderDemand();}catch(_){}}switchView(currentView);if(currentView==='cost')renderMoInputs();}if(e.target.id==='dbProjects'&&e.target.value)activateDB(e.target.value);if(e.target.id==='projectPublic'){requireDB(true);Workspace.isPublic=e.target.checked;saveState();}}
   catch(err){Workspace.dbStatus='프로젝트 전환 실패: '+safeMessage(err);updateStatuses();}
 });
 document.addEventListener('click',async e=>{const id=e.target.closest('button')?.id;
@@ -4305,6 +4305,7 @@ let pendingDirty=false,lastSavedAt=null;;
 
 </body>
 </html>
+
 
 
 
