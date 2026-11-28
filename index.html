@@ -159,6 +159,8 @@ table.tbl.plain thead th{position:static}
 .tbl .grp input{font-weight:800}
 .tbl input.cell{appearance:none;-webkit-appearance:none;border:0;background:transparent;box-shadow:none;border-radius:4px;padding:3px 3px;width:100%;min-width:56px;height:26px;line-height:1.2;font-size:11.6px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;transition:.12s}
 .tbl input.cell.money{min-width:92px;font-size:11.4px}
+#moCard .tbl td{min-width:76px}
+#moCard .tbl input.cell{min-width:70px;font-size:11.2px}
 .tbl input.cell.nm2{min-width:46px}
 .tbl input.cell:hover{border-color:#d5dfe9;background:#fff}
 .tbl input.cell:focus{outline:none;border-color:var(--teal);background:#fff;box-shadow:0 0 0 2px rgba(14,110,99,.12)}
@@ -2721,7 +2723,7 @@ function renderMoInputs(preserve=null){
     return;
   }
   card.innerHTML=`<div class="card-h"><div><h2>월별 금액 입력 · 판관비 · 영업외 수익·비용</h2><p>${costPeriodName(y)} 기준. 월별 금액을 넣으면 연간 값 대신 월별 합계가 적용됩니다(매출%형은 제외). 비워 두면 연간 값을 월간으로 나눠 배분합니다. 입력 단위: <b>${unitLabel()}</b>.</p><div style="display:flex;align-items:center;gap:6px;margin-top:8px"><span style="font-size:12px;color:var(--mut)">입력 기간</span><select id="moYearSel" class="sm" style="padding:5px 8px;font-size:11px">${yearOpts}</select></div></div></div>
-    <div class="tablewrap"><table class="tbl plain"><thead><tr><th class="l">항목</th>${Array.from({length:n},(_,i)=>`<th>${fyMonth(i)}</th>`).join('')}<th>월별 합계</th><th></th></tr></thead><tbody>${rows.join('')||'<tr><td class="l" colspan="15">금액형 항목이 없습니다.</td></tr>'}</tbody></table></div>`;
+    <div class="tablewrap"><table class="tbl plain"><thead><tr><th class="l">항목</th>${Array.from({length:n},(_,i)=>`<th>${y<0?`${smOf(S)+i}월`:fyMonth(i)+'월'}</th>`).join('')}<th>월별 합계</th><th></th></tr></thead><tbody>${rows.join('')||'<tr><td class="l" colspan="15">금액형 항목이 없습니다.</td></tr>'}</tbody></table></div>`;
 }
 function renderCost(){
   if(!Gate.approved||!R||!document.getElementById('view-cost'))return;
@@ -4303,6 +4305,7 @@ let pendingDirty=false,lastSavedAt=null;;
 
 </body>
 </html>
+
 
 
 
