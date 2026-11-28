@@ -378,7 +378,7 @@ td.dsel input{background:rgba(47,125,143,.14)}
 .tbl .num{text-align:right}
 .tbl .strong{font-weight:800}
 .tbl td.ind{padding-left:24px;color:var(--ink2)}
-.tbl td.ind2{padding-left:38px;color:var(--mut);font-size:11.6px}
+.tbl td.ind2{padding-left:38px;color:var(--mut);font-size:11.6px}.tbl tr.ind3 td:first-child{padding-left:52px;color:var(--mut);font-size:11.6px;white-space:normal}.tgl{color:var(--teal);cursor:pointer;display:inline-block;width:12px;user-select:none;font-size:10px}.tgl:hover{color:var(--teal)}
 .tbl tr.grprow td{background:#f3f6f9;font-weight:800;color:var(--navy2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .tbl tr.subtotal td{font-weight:800;background:#fafcfe;border-top:1px solid #dbe4ee}
 .tbl tr.total td{background:#f2f6f9;font-weight:800}
@@ -1972,6 +1972,7 @@ const pct2=v=>(+v||0).toFixed(2)+'%';
 let editYear=0;
 let S=null, R=null;
 let currentView='assume', finTab='pl', orderYear=0, ledgerYear=0, ledgerGroup='__all', segLevel=7, COLLAPSED=new Set(), allCollapsed=false;
+const MGMT_OPEN=new Set();
 let sensCfg={price:0,vol:0,cost:0,disc:0};
 let moYearSel=null;
 
@@ -2842,7 +2843,7 @@ function buildStmt(rows,head){
     <tbody>${rows.map(r=>{
       const pctCell=(i)=>r.pct&&r.pct[i]!=null?`<div class="pct">${r.pct[i]}</div>`:'';
       if(r.metric)return accountRows(r);
-      return `<tr class="${r.cls||''}"><td class="l ${r.sub?'ind':''}">${r.l}</td>${r.v.map((c,i)=>`<td>${typeof c==='number'?m(c):c}${pctCell(i)}</td>`).join('')}</tr>`;
+      return `<tr class="${r.cls||''}"><td class="l ${r.sub?'ind':''}">${r.tog?`<span class="tgl" data-mtog="${r.tog}" role="button" title="세부내역 펼치기/접기">${MGMT_OPEN.has(r.tog)?'▼':'▶'}</span>` :''}${r.l}</td>${r.v.map((c,i)=>`<td>${typeof c==='number'?m(c):c}${pctCell(i)}</td>`).join('')}</tr>`;
     }).join('')}</tbody>`;
 }
 function periods(){
@@ -2854,12 +2855,28 @@ function managementRows(r){
   const bep=cmRatio>0?p.fixed/cmRatio:null;
   const mg=p?[{rev:p.rev,varCost:p.varCost,cm:p.cm,cmRatio,fixed:p.fixed,op:p.ebit,bep,margin:bep!==null?(p.rev-bep)/p.rev:null,dol:p.ebit?p.cm/p.ebit:null},...r.mgmt]:r.mgmt;
   const amounts=(l,f,cls,metric,sign)=>({l,v:mg.map(f),cls,metric,sign});
-  const cost=(l,f)=>({l,v:pl.map(f),sub:true,cls:'ind2'});
+  const cost=(l,f,extra)=>({l,v:pl.map(f),sub:true,cls:'ind2',...(extra||{})});
   const revs=pl.map(p=>p.rev),pct=(f)=>ofRev(pl.map(f),revs);
-  const rows=[amounts('매출액',g=>g.rev,'strong','rev'),{l:'매출원가 · 제품원가 + 제조인건비 배부',v:pl.map(p=>-p.cogs),metric:'cogs',sign:-1},amounts('변동비',g=>-g.varCost,'grprow','varCost',-1),cost('· 제품·상품 매출원가',p=>-(p.cogs-p.pay.mfg)),cost('· 제조인건비',p=>-p.pay.mfg),cost('· 변동 판관비',p=>-p.sga.variable.amt),amounts('공헌이익',g=>g.cm,'subtotal','cm'),amounts('공헌이익률',g=>pcv(g.cmRatio),'subtotal'),amounts('고정비',g=>-g.fixed,'grprow'),cost('· 자동 인력 관련 판관비',p=>-p.pay.sga),cost('· 수동 고정 판관비',p=>-p.sga.fixed.amt),cost('· 감가상각비',p=>-p.dep),amounts('영업이익',g=>g.op,'subtotal'),amounts('BEP 매출액',g=>g.bep??'—','total'),amounts('안전율 (매출−BEP)/매출',g=>pcv(g.margin),'total')];
+  const rows=[amounts('매출액',g=>g.rev,'strong','rev'),{l:'매출원가 · 제품원가 + 제조인건비 배부',v:pl.map(p=>-p.cogs),metric:'cogs',sign:-1},amounts('변동비',g=>-g.varCost,'grprow','varCost',-1),cost('· 제품·상품 매출원가',p=>-(p.cogs-p.pay.mfg)),cost('· 제조인건비',p=>-p.pay.mfg),cost('· 변동 판관비',p=>-p.sga.variable.amt,{tog:'sgaVar'}),amounts('공헌이익',g=>g.cm,'subtotal','cm'),amounts('공헌이익률',g=>pcv(g.cmRatio),'subtotal'),amounts('고정비',g=>-g.fixed,'grprow'),cost('· 자동 인력 관련 판관비',p=>-p.pay.sga,{tog:'sgaAuto'}),cost('· 수동 고정 판관비',p=>-p.sga.fixed.amt,{tog:'sgaFixed'}),cost('· 감가상각비',p=>-p.dep),amounts('영업이익',g=>g.op,'subtotal'),amounts('BEP 매출액',g=>g.bep??'—','total'),amounts('안전율 (매출−BEP)/매출',g=>pcv(g.margin),'total')];
   const attach=(l,f)=>{const r=rows.find(x=>x.l===l);if(r)r.pct=pct(f);};
   attach('· 제품·상품 매출원가',p=>-(p.cogs-p.pay.mfg));attach('· 제조인건비',p=>-p.pay.mfg);attach('· 변동 판관비',p=>-p.sga.variable.amt);attach('· 자동 인력 관련 판관비',p=>-p.pay.sga);attach('· 수동 고정 판관비',p=>-p.sga.fixed.amt);attach('고정비',p=>-p.fixed);attach('영업이익',p=>p.op);
-  return rows;
+  const detailRows=(key)=>{
+    const out=[];
+    if(key==='sgaVar'){
+      S.sga.variable.forEach(it=>out.push({l:'· · '+esc(it.name),v:pl.map(p=>-(p.sga.variable.lines.find(l=>l.id===it.id)?.amount||0)),sub:true,cls:'ind3'}));
+      if(!S.sga.variable.length)out.push({l:'· · 등록된 항목 없음',v:pl.map(()=>0),sub:true,cls:'ind3'});
+    }else if(key==='sgaFixed'){
+      S.sga.fixed.forEach(it=>out.push({l:'· · '+esc(it.name),v:pl.map(p=>-(p.sga.fixed.lines.find(l=>l.id===it.id)?.amount||0)),sub:true,cls:'ind3'}));
+      out.push({l:'· · └ 그중 매출원가로 배부된 금액',v:pl.map(p=>-(p.allocToCogs||0)),sub:true,cls:'ind3'});
+      if(!S.sga.fixed.length)out.push({l:'· · 등록된 항목 없음',v:pl.map(()=>0),sub:true,cls:'ind3'});
+    }else if(key==='sgaAuto'){
+      PAY_COMPONENTS.forEach(([k,lb])=>{if(pl.some(p=>num(p.pay.sgaComponents?.[k])))out.push({l:'· · '+lb,v:pl.map(p=>-num(p.pay.sgaComponents?.[k])),sub:true,cls:'ind3'});});
+      if(!out.length)out.push({l:'· · 인력 계획이 비활성 상태입니다',v:pl.map(()=>0),sub:true,cls:'ind3'});
+    }
+    return out;
+  };
+  const expanded=[];rows.forEach(r=>{expanded.push(r);if(r.tog&&MGMT_OPEN.has(r.tog))expanded.push(...detailRows(r.tog));});
+  return expanded;
 }
 function financialRatioRows(r){
   const days=r.months.slice(0,r.off).reduce((a,m)=>a+m.days,0);
@@ -3219,6 +3236,7 @@ document.addEventListener('click',e=>{
     if(t.dataset.delno){ const [k,id]=t.dataset.delno.split(':'); S.nonop[k]=S.nonop[k].filter(x=>x.id!==id); saveState(); renderCost(); paint(); return; }
     if(t.dataset.addsga){ const k=t.dataset.addsga; S.sga[k].push({id:uid('s'),name:'새 항목',type:k==='variable'?'rate':'amount',value:k==='variable'?1:1000000,grow:3}); saveState(); renderCost(); paint(); return; }
     if(t.dataset.addno){ const k=t.dataset.addno; S.nonop[k].push({id:uid('n'),name:'새 항목',type:'amount',value:0,grow:0}); saveState(); renderCost(); paint(); return; }
+    if(t.dataset.mtog){ const mk=t.dataset.mtog; MGMT_OPEN.has(mk)?MGMT_OPEN.delete(mk):MGMT_OPEN.add(mk); renderFinance(); return; }
     if(t.dataset.stmt){ finTab=t.dataset.stmt; renderFinance(); return; }
     if(t.id==='btnAddRoot'){ S.sales.tree.push({id:uid('g'),name:'새 수익모델',children:[]}); saveState(); renderDemand(); paint(); return; }
     if(t.id==='btnToggleAll'){
@@ -4305,6 +4323,7 @@ let pendingDirty=false,lastSavedAt=null;;
 
 </body>
 </html>
+
 
 
 
